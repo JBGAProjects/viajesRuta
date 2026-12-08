@@ -83,14 +83,50 @@
     party: "🎉"
   };
 
-  function getTikTokUrl(stop) {
+  function getTikTokQuery(stop) {
     const cleanName = stop.name
       .replace(/\(.*?\)/g, "")
       .split("&")[0]
       .split("·")[0]
       .trim();
-    const query = `${cleanName} Lisboa`;
-    return `https://www.tiktok.com/search?q=${encodeURIComponent(query)}`;
+    return `${cleanName} Lisboa`;
+  }
+
+  function getTikTokUrl(stop) {
+    return `https://www.tiktok.com/search?q=${encodeURIComponent(getTikTokQuery(stop))}`;
+  }
+
+  function openTikTokSmart(stop, event) {
+    const ua = navigator.userAgent || "";
+    const isIOS = /iPhone|iPad|iPod/i.test(ua);
+    const isAndroid = /Android/i.test(ua);
+    if (!isIOS && !isAndroid) return; // Desktop opens normal web link in new tab
+
+    if (event) event.preventDefault();
+    const query = encodeURIComponent(getTikTokQuery(stop));
+    const webUrl = getTikTokUrl(stop);
+
+    if (isAndroid) {
+      // Official Android Intent URL: opens TikTok app directly or falls back to browser
+      window.location.href = `intent://search?keyword=${query}#Intent;scheme=snssdk1233;package=com.zhiliaoapp.musically;S.browser_fallback_url=${encodeURIComponent(webUrl)};end`;
+      return;
+    }
+
+    // iOS (Safari / Chrome on iPhone): custom URL scheme + web fallback if app not installed
+    let appOpened = false;
+    const onVisibility = () => {
+      if (document.hidden) appOpened = true;
+    };
+    document.addEventListener("visibilitychange", onVisibility, { once: true });
+
+    window.location.href = `snssdk1233://search?keyword=${query}`;
+
+    setTimeout(() => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      if (!appOpened && !document.hidden) {
+        window.location.href = webUrl;
+      }
+    }, 1500);
   }
 
   function isLikelyCurrentPhoto(url, text = "") {
@@ -261,6 +297,7 @@
     galleryDescEl.textContent = stop.description;
     galleryTipEl.innerHTML = `💡 <strong>Qué hacer / Tip:</strong> ${stop.tip}`;
     galleryTiktokLinkEl.href = getTikTokUrl(stop);
+    galleryTiktokLinkEl.onclick = (e) => openTikTokSmart(stop, e);
 
     galleryMainWrapEl.innerHTML = `<div class="gallery-loading">Cargando varias fotos del lugar...</div>`;
     galleryCaptionEl.textContent = "";
@@ -519,6 +556,10 @@
 
       card.querySelector(".stop-img-wrap").addEventListener("click", () => {
         openGalleryModal(stop, day);
+      });
+
+      card.querySelector(".btn-tiktok").addEventListener("click", (e) => {
+        openTikTokSmart(stop, e);
       });
 
       card.querySelector(".focus-map-btn").addEventListener("click", () => {
