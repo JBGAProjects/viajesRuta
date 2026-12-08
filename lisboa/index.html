@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lisboa Winter Atlas · 1 Ene – 5 Ene</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge">LIS</div>
+        <div>
+          <h1>Lisboa Winter Atlas</h1>
+          <p class="subtitle">1 Enero – 5 Enero · 5 Días por Colinas y Zonas</p>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="solar-pill" id="solarPill" title="Horario solar calculado para Lisboa (38.72°N, 9.14°W)">
+          <span class="solar-item"><span class="dot sunrise"></span> Amanecer <strong id="sunriseTime">--:--</strong></span>
+          <span class="solar-sep">·</span>
+          <span class="solar-item"><span class="dot golden"></span> Golden Hour <strong id="goldenTime">--:--</strong></span>
+          <span class="solar-sep">·</span>
+          <span class="solar-item"><span class="dot sunset"></span> Anochecer <strong id="sunsetTime">--:--</strong></span>
+        </div>
+
+        <button class="btn-compare" id="openCompareBtn" title="Contrastar dos monumentos o experiencias">
+          <span>⚖️</span> Contrastar (<span id="compareCount">0</span>/2)
+        </button>
+        <button class="btn-compare" id="openShareBtn" title="Compartir ruta editada con tu grupo">
+          <span>🔗</span> Compartir
+        </button>
+      </div>
+    </header>
+
+    <!-- Mobile View Switcher (visible <= 860px) -->
+    <nav class="mobile-tabs" id="mobileTabs" aria-label="Vistas en móvil">
+      <button class="mobile-tab active" data-view="main">📋 Ruta</button>
+      <button class="mobile-tab" data-view="sidebar">📅 Días y Zonas</button>
+      <button class="mobile-tab" data-view="map">🗺️ Mapa</button>
+    </nav>
+
+    <!-- Main Layout -->
+    <div class="workspace" id="workspace" data-mobile-view="main">
+      <!-- Left Sidebar -->
+      <aside class="sidebar">
+        <div class="sidebar-header">
+          <input type="text" id="searchInput" class="search-input" placeholder="Buscar zona, mirador, pastel, secreto..." />
+          <div class="zone-chips" id="zoneChips">
+            <button class="chip active" data-zone="all">Todos</button>
+            <button class="chip" data-zone="Centro">Centro</button>
+            <button class="chip" data-zone="Alfama">Alfama</button>
+            <button class="chip" data-zone="Belém">Belém</button>
+            <button class="chip" data-zone="Norte">Norte</button>
+            <button class="chip" data-zone="Oriente y Sur">Oriente/Sur</button>
+            <button class="chip" data-zone="Sintra">Sintra/Cascais</button>
+            <button class="chip" data-zone="Outlets">Outlets</button>
+          </div>
+        </div>
+        <div class="days-list" id="daysList"></div>
+      </aside>
+
+      <!-- Center: Day Detail & Stops -->
+      <main class="main-content">
+        <div class="day-hero" id="dayHero">
+          <div class="day-hero-top">
+            <span class="zone-tag" id="heroZone">Zona</span>
+            <span class="date-tag" id="heroDate">Fecha</span>
+          </div>
+          <h2 id="heroTitle">Título del día</h2>
+          <p id="heroDesc" class="hero-desc"></p>
+
+          <div class="day-meta-bar">
+            <div class="meta-pill">🚋 <span id="heroTransit"></span></div>
+            <div class="meta-pill">🌅 <span id="heroSunsetTip"></span></div>
+            <div class="meta-pill">🧥 <span id="heroWinterTip"></span></div>
+          </div>
+
+          <div class="filter-bar">
+            <div class="cat-filters" id="catFilters">
+              <button class="cat-btn active" data-cat="all">Todo</button>
+              <button class="cat-btn" data-cat="monument">🏛️ Monumentos</button>
+              <button class="cat-btn" data-cat="food">🥐 Comida</button>
+              <button class="cat-btn" data-cat="secret">🗝️ Secretos</button>
+              <button class="cat-btn" data-cat="party">🎉 Fiesta</button>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button class="btn-secondary" id="openBonusBtn">✨ Añadir spots extra (<span id="removedCount">0</span> quitados)</button>
+              <button class="btn-secondary" id="viewAllRoutesBtn">🗺️ Ver mapa de zonas</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="timeline-container" id="timelineContainer"></div>
+      </main>
+
+      <!-- Right Panel: Interactive Map -->
+      <section class="map-panel">
+        <div class="map-toolbar">
+          <span id="mapTitle">Mapa de Ruta · Día 1</span>
+          <div class="map-actions">
+            <button class="map-btn" id="fitBoundsBtn" title="Centrar ruta">🎯 Centrar</button>
+            <button class="map-btn" id="toggleAllDaysBtn" title="Mostrar todas las zonas">🌐 Zonas</button>
+          </div>
+        </div>
+        <div id="map"></div>
+        <div class="map-legend">
+          <span><i class="leg-dot monument"></i> Monumento</span>
+          <span><i class="leg-dot food"></i> Comida</span>
+          <span><i class="leg-dot secret"></i> Secreto</span>
+          <span><i class="leg-dot party"></i> Fiesta</span>
+          <span><i class="leg-line"></i> Orden de ruta</span>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Gallery / Place Explorer Modal -->
+  <div class="modal-backdrop" id="galleryModal" hidden>
+    <div class="modal-card gallery-modal-card">
+      <div class="modal-header">
+        <div>
+          <div class="stop-badges" id="galleryBadges"></div>
+          <h3 id="galleryTitle">Nombre del lugar</h3>
+          <p id="gallerySubtitle"></p>
+        </div>
+        <button class="modal-close" id="closeGalleryBtn" aria-label="Cerrar galería">✕</button>
+      </div>
+
+      <div class="gallery-stage">
+        <button class="gallery-nav prev" id="galleryPrevBtn" title="Anterior" aria-label="Foto anterior">‹</button>
+        <div class="gallery-main-wrap" id="galleryMainWrap">
+          <div class="gallery-loading">Cargando imágenes del lugar...</div>
+        </div>
+        <button class="gallery-nav next" id="galleryNextBtn" title="Siguiente" aria-label="Siguiente foto">›</button>
+      </div>
+
+      <div class="gallery-caption" id="galleryCaption"></div>
+      <div class="gallery-thumbs" id="galleryThumbs"></div>
+
+      <div class="gallery-info-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <h4>¿Qué es y qué se hace aquí?</h4>
+          <a id="galleryTiktokLink" class="btn-tiktok" href="#" target="_blank" rel="noopener noreferrer">🎵 Ver recomendaciones en TikTok</a>
+        </div>
+        <p id="galleryDesc"></p>
+        <div class="stop-tip" id="galleryTip"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Share / Collaborative Modal -->
+  <div class="modal-backdrop" id="shareModal" hidden>
+    <div class="modal-card gallery-modal-card">
+      <div class="modal-header">
+        <div>
+          <h3>Compartir ruta con tu grupo</h3>
+          <p>Envía tu selección actual (paradas quitadas, añadidas y visitadas) para que tus amigos la abran y editen</p>
+        </div>
+        <button class="modal-close" id="closeShareBtn" aria-label="Cerrar compartir">✕</button>
+      </div>
+      <div class="bonus-list">
+        <div class="bonus-item">
+          <div class="bonus-item-info">
+            <h4>1. Copiar enlace con tus cambios</h4>
+            <p>Genera una URL con tus paradas editadas. Si subes el HTML a Tiiny.host o Netlify Drop, tus amigos abrirán exactamente tu versión.</p>
+          </div>
+          <button class="btn-compare" id="copyShareLinkBtn" style="white-space:nowrap;">📋 Copiar enlace</button>
+        </div>
+        <div class="bonus-item">
+          <div class="bonus-item-info">
+            <h4>2. Exportar / Importar archivo de cambios (.json)</h4>
+            <p>Descarga tus cambios para pasarlo por WhatsApp o carga los de un amigo aquí mismo.</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn-mini" id="exportJsonBtn">⬇️ Exportar</button>
+            <label class="btn-mini" style="cursor:pointer;">
+              ⬆️ Importar
+              <input type="file" id="importJsonInput" accept=".json" hidden />
+            </label>
+          </div>
+        </div>
+        <p id="shareFeedback" style="font-size:0.8rem;color:var(--food);min-height:18px;"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bonus / Removed Spots Modal -->
+  <div class="modal-backdrop" id="bonusModal" hidden>
+    <div class="modal-card gallery-modal-card">
+      <div class="modal-header">
+        <div>
+          <h3 id="bonusTitle">Spots extra recomendados</h3>
+          <p id="bonusSubtitle">Añade alternativas interesantes para esta zona o restaura paradas descartadas</p>
+        </div>
+        <button class="modal-close" id="closeBonusBtn" aria-label="Cerrar spots extra">✕</button>
+      </div>
+      <div id="bonusList" class="bonus-list"></div>
+      <div id="removedSection" class="removed-section" hidden>
+        <h4>Paradas descartadas en este día</h4>
+        <div id="removedList" class="bonus-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Contrast / Comparison Modal -->
+  <div class="modal-backdrop" id="compareModal" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h3>Contraste de Monumentos y Experiencias</h3>
+          <p>Compara horarios de luz, ambiente invernal, tipo de parada y ubicación</p>
+        </div>
+        <button class="modal-close" id="closeCompareBtn" aria-label="Cerrar contraste">✕</button>
+      </div>
+      <div class="compare-grid" id="compareGrid"></div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
